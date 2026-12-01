@@ -1501,3 +1501,19 @@ leaderboard (0,69).
 **Ajout** : rang 1 et rang 5 par séance (`session_top1`, `session_top5`,
 `chance_top5`) pour tous les protocoles, y compris sur un jour (A1-A3, C),
 où la « séance testée » est l'ensemble des gabarits de test de la personne.
+
+## 2026-12-01 — Figures des slides en anglais ; graphiques des slides baselines et modèle final
+
+Le deck est en anglais : toutes les figures de `results/figures/slides/` sont
+refaites en anglais (mêmes données, noms de fichiers anglais, les versions
+françaises sont retirées). Ajouts, aux couleurs du deck :
+- 10 : deux juges seuls (27/44 et 34/44) puis la moyenne des 11 juges (43/44),
+  au format du cadre figure des slides méthode ;
+- 11 : baselines, rang 1 / rang 5 (hasard 2,4 / 12,0 ; covariances 51,9 /
+  80,3 ; spectres 65,9 / 86,1 ; âge + sexe 71,3 / 99,6 ; LDA EEG 78,4 / 90,9 ;
+  LDA tous signaux 82,7 / 95,2) ;
+- 12 : modèle final dans la même échelle (3 réseaux, un entraînement : 89,9 /
+  97,0 ; 5 juges, un entraînement : 95,2 / 98,6 ; + 10 entraînements : 96,6 /
+  98,6 ; 11 juges : 97,1 / 99,5).
+
+Rangs 5 calculés sur les scores commités (mêmes 208 sondes, galeries de 40-44).

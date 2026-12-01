@@ -8,6 +8,8 @@ the EEG LDA of fold 0 and a beat-shape encoder trained on CPU on fold 0 (same
 code and settings as the final members, fewer steps). Everything else reads
 the committed score dumps. People are shown as "A", "B", "C" (drawn at random
 among the test people of fold 0, seeded): no participant id on any figure.
+Labels are in English (the deck is); 11 and 12 are the bar charts of the
+baselines and final-model slides, in the deck's colours.
 """
 
 from __future__ import annotations
@@ -29,7 +31,7 @@ from matplotlib.colors import LinearSegmentedColormap
 from reid.config import CACHE, RESULTS, SEED
 from reid.final.fusion import znorm
 from scripts.reid_offline_fusion import parts, test_summary
-from scripts.reid_open_set import SLOT_NAMES, collect, final_slots
+from scripts.reid_open_set import collect, final_slots
 
 OUT = RESULTS / "figures" / "slides"
 WORK = CACHE / "slides"
@@ -38,6 +40,20 @@ WORK = CACHE / "slides"
 BLUE, ORANGE, AQUA = "#2a78d6", "#eb6834", "#1baf7a"
 INK, INK2, GRID, CONTEXT = "#0b0b0b", "#52514e", "#e6e5e0", "#c9c8c2"
 PEOPLE = (BLUE, ORANGE, AQUA)
+DECK, DECK_LIGHT = "#339c87", "#5bdcc4"  # the deck's rank-1 / rank-5 greens
+SLOT_NAMES_EN = [  # same order as reid_open_set.SLOT_NAMES
+    "LDA, EEG (rest)",
+    "LDA, heartbeat (rest)",
+    "Network, EEG (rest)",
+    "Network, heartbeat (rest)",
+    "Network, breathing (rest)",
+    "Network, EEG (video)",
+    "Network, heartbeat (video)",
+    "Network, breathing (video)",
+    "LDA, EEG (video)",
+    "LDA, heartbeat (video)",
+    "LDA, breathing (video)",
+]
 SEQ = LinearSegmentedColormap.from_list(
     "seq", ["#fcfcfb", "#cde2fb", "#86b6ef", "#3987e5", "#1c5cab", "#0d366b"]
 )
@@ -47,6 +63,7 @@ plt.rcParams.update(
         "figure.dpi": 100,
         "savefig.dpi": 200,
         "savefig.bbox": "tight",
+        "font.family": ["Arial", "DejaVu Sans"],
         "font.size": 11,
         "axes.titlesize": 12,
         "axes.titleweight": "bold",
@@ -122,24 +139,24 @@ def fig_signals(split_f, split_r) -> None:
             spec = np.log10(np.nanmean(rel, axis=(0, 1)))
             axes[row, 0].plot(f["freqs"][keep], spec, style, color=color)
             beat = np.median(clean_beats(r), 0)
-            axes[row, 1].plot(t_beat, beat, style, color=color, label=f"jour {day}")
+            axes[row, 1].plot(t_beat, beat, style, color=color, label=f"day {day}")
             resp = np.asarray(r["resp_0"], float)[: 30 * RESP_RATE]
             resp = (resp - np.nanmean(resp)) / np.nanstd(resp)
             off = 0 if day == 1 else -4.5
             axes[row, 2].plot(
                 np.arange(len(resp)) / RESP_RATE, resp + off, style, color=color
             )
-        axes[row, 0].set_ylabel(f"Personne {label}", color=INK, fontweight="bold")
-        axes[row, 2].set_yticks([0, -4.5], ["jour 1", "jour 2"])
+        axes[row, 0].set_ylabel(f"Person {label}", color=INK, fontweight="bold")
+        axes[row, 2].set_yticks([0, -4.5], ["day 1", "day 2"])
         axes[row, 1].set_yticks([])
         axes[row, 0].set_yticks([])
     axes[0, 1].legend(loc="upper right")
-    axes[0, 0].set_title("EEG : spectre (yeux fermés)")
-    axes[0, 1].set_title("ECG : forme du battement (médiane)")
-    axes[0, 2].set_title("Respiration : 30 s")
-    axes[2, 0].set_xlabel("fréquence (Hz)")
-    axes[2, 1].set_xlabel("temps autour du pic R (ms)")
-    axes[2, 2].set_xlabel("temps (s)")
+    axes[0, 0].set_title("EEG: spectrum (eyes closed)")
+    axes[0, 1].set_title("ECG: heartbeat shape (median)")
+    axes[0, 2].set_title("Breathing: 30 s")
+    axes[2, 0].set_xlabel("frequency (Hz)")
+    axes[2, 1].set_xlabel("time around the R peak (ms)")
+    axes[2, 2].set_xlabel("time (s)")
     for ax in axes[:, 0]:
         ax.axvspan(8, 12, color=GRID, zorder=0)
     axes[0, 0].text(
@@ -152,15 +169,15 @@ def fig_signals(split_f, split_r) -> None:
         fontsize=9,
     )
     fig.suptitle(
-        "Trois personnes, deux jours : la signature se retrouve, pas toujours "
-        "parfaitement (plein : jour 1, pointillé : jour 2)",
+        "Three people, two days: the signature comes back, not always "
+        "perfectly (solid: day 1, dashed: day 2)",
         x=0.01,
         ha="left",
         fontsize=13,
         fontweight="bold",
     )
     fig.tight_layout()
-    save(fig, "01_signaux_trois_personnes")
+    save(fig, "01_signals_three_people")
 
 
 # -- 02: LDA, windows of the test people before / after -------------------------
@@ -213,13 +230,13 @@ def fig_lda(split) -> None:
     d = lda_windows(split)
     fig, axes = plt.subplots(1, 2, figsize=(12, 5.2))
     titles = (
-        "Avant : spectres EEG bruts (standardisés)",
-        "Après : espace appris par la LDA",
+        "Before: raw EEG spectra (standardised)",
+        "After: space learned by the LDA",
     )
     for ax, key, title in zip(axes, ("pca", "lda"), titles):
         P = embed2d(d[key])
         bg = d["who"] < 0
-        ax.scatter(*P[bg].T, s=8, color=CONTEXT, lw=0, label="les autres personnes")
+        ax.scatter(*P[bg].T, s=8, color=CONTEXT, lw=0, label="other people")
         for k, color in enumerate(PEOPLE):
             for day, marker in ((1, "o"), (2, "^")):
                 m = (d["who"] == k) & (d["day"] == day)
@@ -248,16 +265,16 @@ def fig_lda(split) -> None:
         ax.set_yticks([])
         ax.spines[["left", "bottom"]].set_visible(False)
     handles = [
-        plt.Line2D([], [], marker="o", ls="", color=INK2, label="jour 1"),
-        plt.Line2D([], [], marker="^", ls="", color=INK2, label="jour 2"),
+        plt.Line2D([], [], marker="o", ls="", color=INK2, label="day 1"),
+        plt.Line2D([], [], marker="^", ls="", color=INK2, label="day 2"),
         plt.Line2D(
-            [], [], marker="o", ls="", color=CONTEXT, label="autres personnes du pli"
+            [], [], marker="o", ls="", color=CONTEXT, label="other people of the fold"
         ),
     ]
     axes[1].legend(handles=handles, loc="lower right", fontsize=9)
     fig.suptitle(
-        "La LDA apprend les axes où les personnes diffèrent et où une même "
-        "personne varie peu d'un jour à l'autre",
+        "The LDA learns the axes where people differ and where one person "
+        "changes little from one day to the next",
         x=0.01,
         ha="left",
         fontsize=13,
@@ -266,14 +283,14 @@ def fig_lda(split) -> None:
     fig.text(
         0.01,
         -0.02,
-        f"Un point = une fenêtre de 10 s de repos ; carte 2D (t-SNE) de tout l'espace. Personnes de test du pli 0 "
-        f"(jamais vues à l'entraînement). LDA EEG seule : top-1 {d['top1']:.2f} "
-        f"sur ce pli ({int(d['n'])} composantes PCA).",
+        f"One dot = one 10 s rest window; 2D map (t-SNE) of the full space. Test "
+        f"people of fold 0 (never seen in training). EEG LDA alone: rank-1 "
+        f"{d['top1']:.2f} on this fold ({int(d['n'])} PCA components).",
         color=INK2,
         fontsize=9,
     )
     fig.tight_layout()
-    save(fig, "02_lda_avant_apres")
+    save(fig, "02_lda_before_after")
 
 
 # -- 03 / 04: contrastive training of the beat encoder ---------------------------
@@ -331,11 +348,11 @@ def sim_matrix(ax, G, P, title):
     ax.scatter(
         M.argmax(1)[wrong], wrong, s=26, facecolor="none", edgecolor=ORANGE, lw=1.5
     )
-    ax.set_title(f"{title}\n{len(M) - len(wrong)}/{len(M)} personnes reconnues")
+    ax.set_title(f"{title}\n{len(M) - len(wrong)}/{len(M)} people ranked first")
     ax.set_xticks([])
     ax.set_yticks([])
-    ax.set_xlabel("galerie (jour 1)")
-    ax.set_ylabel("sondes (jour 2)")
+    ax.set_xlabel("day-1 gallery")
+    ax.set_ylabel("day-2 recordings")
     return im
 
 
@@ -346,36 +363,36 @@ def fig_training(split) -> None:
     h = d["history"]
     ax = fig.add_subplot(gs[0, 0])
     ax.plot(h[1:, 0], h[1:, 1], color=INK2)
-    ax.set_title("Perte contrastive (lots d'entraînement)")
-    ax.set_ylabel("perte")
+    ax.set_title("Contrastive loss (training batches)")
+    ax.set_ylabel("loss")
     ax.grid(axis="y")
     ax = fig.add_subplot(gs[1, 0])
     ax.plot(h[:, 0], h[:, 2], color=BLUE, marker="o", ms=3)
     best = int(np.argmax(h[:, 2]))
     ax.scatter(h[best, 0], h[best, 2], s=60, color=BLUE, zorder=3)
     ax.annotate(
-        f"retenu (arrêt précoce) : {h[best, 2]:.2f}, pas {int(h[best, 0])}",
+        f"kept (early stopping): {h[best, 2]:.2f}, step {int(h[best, 0])}",
         (h[best, 0], h[best, 2]),
         xytext=(8, 14),
         textcoords="offset points",
         fontsize=9,
         color=INK2,
     )
-    ax.text(8, h[0, 2] - 0.12, f"départ : {h[0, 2]:.2f}", fontsize=9, color=INK2)
-    ax.set_title("Top-1 en validation interne (33 personnes)")
-    ax.set_xlabel("pas d'entraînement")
+    ax.text(8, h[0, 2] - 0.12, f"start: {h[0, 2]:.2f}", fontsize=9, color=INK2)
+    ax.set_title("Rank-1 on inner validation (33 people)")
+    ax.set_xlabel("training step")
     ax.set_ylim(0, 1)
     ax.grid(axis="y")
     sim_matrix(
-        fig.add_subplot(gs[:, 1]), d["g_before"], d["p_before"], "Réseau au départ"
+        fig.add_subplot(gs[:, 1]), d["g_before"], d["p_before"], "Network at the start"
     )
     im = sim_matrix(
-        fig.add_subplot(gs[:, 2]), d["g_after"], d["p_after"], "Réseau entraîné"
+        fig.add_subplot(gs[:, 2]), d["g_after"], d["p_after"], "Trained network"
     )
-    fig.colorbar(im, ax=fig.axes[-1], shrink=0.7, label="similarité (z, par sonde)")
+    fig.colorbar(im, ax=fig.axes[-1], shrink=0.7, label="similarity (z, per recording)")
     fig.suptitle(
-        "Réseau EEG : l'entraînement contrastif fait ressortir la diagonale "
-        "(chaque personne retrouve son autre jour)",
+        "EEG network: contrastive training brings out the diagonal "
+        "(each person finds their other day)",
         x=0.01,
         ha="left",
         fontsize=13,
@@ -384,13 +401,13 @@ def fig_training(split) -> None:
     fig.text(
         0.01,
         -0.04,
-        "Personnes de test du pli 0 (jamais vues). Cercles orange : 1er choix "
-        "erroné. Un seul réseau, entraîné sur CPU (le modèle final moyenne 10 "
-        "entraînements et ajoute 10 autres juges).",
+        "Test people of fold 0 (never seen). Orange circles: wrong first "
+        "choice. One network trained on CPU (the final model averages 10 "
+        "trainings and adds 10 other judges).",
         color=INK2,
         fontsize=9,
     )
-    save(fig, "04_reseau_apprentissage")
+    save(fig, "04_network_training")
 
 
 def fig_contrastive_scheme(split_r) -> None:
@@ -420,7 +437,7 @@ def fig_contrastive_scheme(split_r) -> None:
         ax.text(
             0.15,
             y,
-            f"{lab}\njour {day}",
+            f"{lab}\nday {day}",
             ha="right",
             va="center",
             fontsize=10,
@@ -448,7 +465,7 @@ def fig_contrastive_scheme(split_r) -> None:
     ax.text(
         5.1,
         2.85,
-        "même\nréseau\n(poids\npartagés)",
+        "same\nnetwork\n(shared\nweights)",
         ha="center",
         va="center",
         fontsize=11,
@@ -482,7 +499,7 @@ def fig_contrastive_scheme(split_r) -> None:
         ax.text(
             x + (0.22 if (lab, day) != ("A", 1) else -0.75),
             y + 0.2,
-            f"{lab} j{day}",
+            f"{lab} d{day}",
             fontsize=10,
             color=INK,
         )
@@ -501,7 +518,7 @@ def fig_contrastive_scheme(split_r) -> None:
     ax.text(
         10.3,
         4.6,
-        "rapprocher\n(même personne, autre jour)",
+        "pull together\n(same person, other day)",
         color=BLUE,
         fontsize=10,
         fontweight="bold",
@@ -523,7 +540,7 @@ def fig_contrastive_scheme(split_r) -> None:
     ax.text(
         9.0,
         0.35,
-        "éloigner (autres personnes)",
+        "push apart (other people)",
         color=ORANGE,
         fontsize=10,
         fontweight="bold",
@@ -531,7 +548,7 @@ def fig_contrastive_scheme(split_r) -> None:
     ax.text(
         10.0,
         5.6,
-        "espace des empreintes (64 dimensions)",
+        "fingerprint space (64 dimensions)",
         ha="center",
         color=INK2,
         fontsize=10,
@@ -539,19 +556,19 @@ def fig_contrastive_scheme(split_r) -> None:
     ax.text(
         0.2,
         5.75,
-        "battements réels (12 par séance, centrés-réduits)",
+        "real heartbeats (12 per session, z-scored)",
         color=INK2,
         fontsize=10,
     )
     fig.suptitle(
-        "Entraînement contrastif : rapprocher les deux jours d'une même "
-        "personne, éloigner les autres",
+        "Contrastive training: pull the two days of the same person "
+        "together, push other people apart",
         x=0.01,
         ha="left",
         fontsize=13,
         fontweight="bold",
     )
-    save(fig, "03_contrastif_schema")
+    save(fig, "03_contrastive_scheme")
 
 
 # -- 05-07: the judges ----------------------------------------------------------
@@ -565,7 +582,7 @@ def fold_matrices(data, slots):
 def fig_matrices(data, slots) -> None:
     truth, Z, F = fold_matrices(data, slots)
     pick = [0, 3, 7, 8]  # LDA EEG rest, beat net rest, resp net video, LDA EEG vid
-    mats = [(SLOT_NAMES[i], Z[i]) for i in pick] + [("Fusion des 11 juges", F)]
+    mats = [(SLOT_NAMES_EN[i], Z[i]) for i in pick] + [("Average of the 11 judges", F)]
     fig, axes = plt.subplots(1, 5, figsize=(17, 4.0), layout="constrained")
     for ax, (name, M) in zip(axes, mats):
         im = ax.imshow(np.clip(M, -1, 4), cmap=SEQ, vmin=-1, vmax=4)
@@ -575,25 +592,25 @@ def fig_matrices(data, slots) -> None:
         )
         ok = len(truth) - len(wrong)
         ax.set_title(
-            f"{name}\n{ok}/{len(truth)} bien classées",
+            f"{name}\n{ok}/{len(truth)} ranked first",
             fontsize=11,
-            fontweight="bold" if "Fusion" in name else None,
+            fontweight="bold" if "Average" in name else None,
         )
         ax.set_xticks([])
         ax.set_yticks([])
-        ax.set_xlabel("galerie (jour 1)")
-    axes[0].set_ylabel("sondes (jour 2)")
+        ax.set_xlabel("day-1 gallery")
+    axes[0].set_ylabel("day-2 recordings")
     cb = fig.colorbar(im, ax=axes, shrink=0.8)
-    cb.set_label("score (z, par sonde)")
+    cb.set_label("score (z, per recording)")
     fig.suptitle(
-        "Chaque juge note toutes les paires ; la bonne personne est sur la "
-        "diagonale. Cercles orange : 1er choix erroné.",
+        "Each judge scores every pair; the right person is on the diagonal. "
+        "Orange circles: wrong first choice.",
         x=0.01,
         ha="left",
         fontsize=13,
         fontweight="bold",
     )
-    save(fig, "05_juges_matrices")
+    save(fig, "05_judges_matrices")
 
 
 TEAL = LinearSegmentedColormap.from_list(  # the deck's green, light -> dark
@@ -668,41 +685,40 @@ def fig_complementary(data, slots) -> None:
         M[:, cols], aspect="auto", cmap=cmap, vmin=0, vmax=1, interpolation="nearest"
     )
     ax.axhline(len(slots) - 0.5, color="white", lw=4)
-    labels = [SLOT_NAMES[i] for i in order] + ["FUSION"]
+    labels = [SLOT_NAMES_EN[i] for i in order] + ["AVERAGE"]
     ax.set_yticks(range(len(labels)), labels)
     ax.get_yticklabels()[-1].set_fontweight("bold")
     ax.set_xticks([])
-    ax.set_xlabel(f"les {M.shape[1]} personnes de test (triées)")
-    ax.set_title("Qui se trompe sur qui ? orange = 1er choix erroné")
+    ax.set_xlabel(f"the {M.shape[1]} test people (sorted)")
+    ax.set_title("Who gets whom wrong? orange = wrong first choice")
     for s in ("left", "bottom"):
         ax.spines[s].set_visible(False)
-    names = [SLOT_NAMES[i] for i in order][::-1]
+    names = [SLOT_NAMES_EN[i] for i in order][::-1]
     vals = acc[order][::-1]
     y = np.arange(len(names))
     bx.barh(y, vals, color=CONTEXT, height=0.7)
     bx.barh(len(names), fused_ok.mean(), color=BLUE, height=0.7)
     for yy, v in zip(list(y) + [len(names)], list(vals) + [fused_ok.mean()]):
         bx.text(v + 0.01, yy, f"{v:.2f}", va="center", fontsize=9, color=INK)
-    bx.set_yticks(list(y) + [len(names)], names + ["FUSION"])
+    bx.set_yticks(list(y) + [len(names)], names + ["AVERAGE"])
     bx.get_yticklabels()[-1].set_fontweight("bold")
     chance = test_summary(parts(data["test"], slots, "z"), np.ones(len(slots)))[
         "chance_top1"
     ][0]
     bx.axvline(chance, color=INK2, ls=":", lw=1.2)
-    bx.text(chance + 0.01, -0.9, f"hasard {chance:.3f}", fontsize=8, color=INK2)
+    bx.text(chance + 0.01, -0.9, f"chance {chance:.3f}", fontsize=8, color=INK2)
     bx.set_xlim(0, 1.08)
-    bx.set_xlabel("top-1 au test (208 personnes)")
-    bx.set_title("Chaque juge seul vs ensemble")
+    bx.set_xlabel("rank-1 on test (208 people)")
+    bx.set_title("Each judge alone vs together")
     fig.suptitle(
-        "Les juges se trompent sur des personnes différentes : "
-        "la moyenne corrige presque toutes les erreurs",
+        "The judges get different people wrong: the average fixes almost every error",
         x=0.01,
         ha="left",
         fontsize=13,
         fontweight="bold",
     )
     fig.tight_layout()
-    save(fig, "06_juges_complementaires")
+    save(fig, "06_judges_complementary")
 
 
 def fig_progress(data, slots) -> None:
@@ -711,9 +727,9 @@ def fig_progress(data, slots) -> None:
     members = set.intersection(*(set(f) - {"truth"} for f in data["test"].values()))
     v = variants(members, list(range(10)))
     steps = [
-        ("Repos, 5 juges\n1 entraînement", v["all5 s0"]),
-        ("Repos, 5 juges\nmoyenne de 10\nentraînements", v["all5 ens10"]),
-        ("+ vidéo de la\nmême séance\n(11 juges)", slots),
+        ("Rest, 5 judges\n1 training", v["all5 s0"]),
+        ("Rest, 5 judges\naverage of 10\ntrainings", v["all5 ens10"]),
+        ("+ same-day\nvideo\n(11 judges)", slots),
     ]
     fig, ax = plt.subplots(figsize=(8, 4.6))
     for x, (name, s) in enumerate(steps):
@@ -728,8 +744,8 @@ def fig_progress(data, slots) -> None:
     ax.set_ylim(0.9, 1.0)
     ax.set_xlim(-0.4, len(steps) - 0.5)
     ax.grid(axis="y")
-    ax.set_ylabel("top-1 au test (208 personnes)")
-    ax.set_title("Progression du modèle (IC 95 % par bootstrap ; hasard 0,024)")
+    ax.set_ylabel("rank-1 on test (208 people)")
+    ax.set_title("Model progression (95 % bootstrap CI; chance 0.024)")
     save(fig, "07_progression")
 
 
@@ -742,23 +758,21 @@ def fig_absent(data, slots) -> None:
     p, a = t["present"], t["absent"]
     fig, (ax, bx) = plt.subplots(1, 2, figsize=(14, 4.8))
     bins = np.linspace(0.4, 4.0, 37)
-    ax.hist(p["top"], bins, color=BLUE, alpha=0.85, label="personne présente au jour 1")
-    ax.hist(
-        a["top"], bins, color=ORANGE, alpha=0.75, label="personne absente (simulée)"
-    )
+    ax.hist(p["top"], bins, color=BLUE, alpha=0.85, label="person present on day 1")
+    ax.hist(a["top"], bins, color=ORANGE, alpha=0.75, label="person absent (simulated)")
     thr = res["top"]["fpir1"]
     ax.axvline(thr["threshold"], color=INK, ls="--", lw=1.4)
     ax.text(
         thr["threshold"] + 0.08,
         ax.get_ylim()[1] * 0.92,
-        f"seuil (fixé en validation)\nabsents acceptés : "
-        f"{thr['fpir']:.0%}\nprésents identifiés : {thr['dir']:.0%}",
+        f"threshold (set on validation)\nabsent accepted: "
+        f"{thr['fpir']:.0%}\npresent identified: {thr['dir']:.0%}",
         fontsize=9,
         va="top",
     )
-    ax.set_xlabel("meilleur score de la galerie (z)")
-    ax.set_ylabel("personnes")
-    ax.set_title(f"Critère 1 : le meilleur score (AUC {res['top']['auc_test']:.2f})")
+    ax.set_xlabel("best gallery score (z)")
+    ax.set_ylabel("people")
+    ax.set_title(f"Criterion 1: the best score (AUC {res['top']['auc_test']:.2f})")
     ax.set_xlim(0.4, 4.8)
     ax.legend(loc="lower right", fontsize=9, bbox_to_anchor=(1, 0.25))
     k = np.arange(len(slots) + 1)
@@ -768,22 +782,22 @@ def fig_absent(data, slots) -> None:
         [np.mean(p["agree"] == i) for i in k],
         w,
         color=BLUE,
-        label="présente",
+        label="present",
     )
     bx.bar(
         k + w / 2,
         [np.mean(a["agree"] == i) for i in k],
         w,
         color=ORANGE,
-        label="absente",
+        label="absent",
     )
     bx.set_xticks(k)
-    bx.set_xlabel("nombre de juges (sur 11) d'accord avec le choix final")
-    bx.set_ylabel("part des personnes")
-    bx.set_title(f"Critère 2 : le vote des juges (AUC {res['agree']['auc_test']:.2f})")
+    bx.set_xlabel("judges (out of 11) agreeing with the final choice")
+    bx.set_ylabel("share of people")
+    bx.set_title(f"Criterion 2: the judges' vote (AUC {res['agree']['auc_test']:.2f})")
     bx.legend(loc="upper center", fontsize=9)
     fig.suptitle(
-        "Personne absente au jour 1 : peut-on voir qu'aucune ne correspond ?",
+        "Person absent on day 1: can we tell that nobody matches?",
         x=0.01,
         ha="left",
         fontsize=13,
@@ -792,13 +806,13 @@ def fig_absent(data, slots) -> None:
     fig.text(
         0.01,
         -0.04,
-        "Test, 208 personnes : chacune est sondée deux fois, avec puis sans "
-        "sa séance du jour 1 dans la galerie (44 personnes par galerie).",
+        "Test, 208 people: each is probed twice, with and then without "
+        "their day-1 session in the gallery (44 people per gallery).",
         color=INK2,
         fontsize=9,
     )
     fig.tight_layout()
-    save(fig, "08_personne_absente")
+    save(fig, "08_absent_person")
 
 
 def fig_absent_real() -> None:
@@ -810,12 +824,12 @@ def fig_absent_real() -> None:
     fig, ax = plt.subplots(figsize=(8.5, 4.6))
     bins = np.linspace(0.4, 5.0, 33)
     for key, color, label in (
-        ("lda_present_top", BLUE, "présente (208)"),
-        ("lda_simulated_top", ORANGE, "absente simulée (208)"),
+        ("lda_present_top", BLUE, "present (208)"),
+        ("lda_simulated_top", ORANGE, "absent, simulated (208)"),
         (
             "lda_real_top",
             AQUA,
-            f"absente réelle : jour 2 seul ({len(d['lda_real_top'])})",
+            f"absent, real: day 2 only ({len(d['lda_real_top'])})",
         ),
     ):
         x = d[key]
@@ -828,11 +842,91 @@ def fig_absent_real() -> None:
             color=color,
             label=label,
         )
-    ax.set_xlabel("meilleur score de la galerie (z) — LDA EEG + battement, repos")
-    ax.set_ylabel("part des sondes")
-    ax.set_title("La simulation reproduit les vraies personnes absentes")
+    ax.set_xlabel("best gallery score (z): EEG + heartbeat LDA, rest")
+    ax.set_ylabel("share of recordings")
+    ax.set_title("The simulation matches truly absent people")
     ax.legend(fontsize=9)
-    save(fig, "09_absent_reel_vs_simule")
+    save(fig, "09_absent_real_vs_simulated")
+
+
+# -- 11 / 12: bar charts for the baselines and final-model slides ------------------
+# d1 -> d2, rest, 208 test people (results/leaderboard.csv); chance = 1/N and
+# 5/N averaged over the probes (5 folds of 40-44 people)
+BASELINES = [
+    ("Chance", 0.024, 0.120),
+    ("Covariances\n(EEG)", 0.5192, 0.8029),
+    ("Spectra\n(EEG)", 0.6587, 0.8606),
+    ("Age + sex", 0.7131, 0.9958),
+    ("LDA,\nEEG", 0.7837, 0.9087),
+    ("LDA,\nall signals", 0.8269, 0.9519),
+]
+
+
+def ranks(data, slots) -> tuple[float, float]:
+    """Rank-1 and rank-5 on test, pooled over the folds (ties count against)."""
+    from scripts.reid_open_set import fused
+
+    r1 = r5 = n = 0
+    for fold in data["test"].values():
+        F, t = fused(fold, slots, False), fold["truth"]
+        rank = (F > F[np.arange(len(t)), t][:, None]).sum(1)
+        r1, r5, n = r1 + (rank == 0).sum(), r5 + (rank < 5).sum(), n + len(t)
+    return r1 / n, r5 / n
+
+
+def final_rows(data, slots) -> list:
+    from scripts.reid_offline_fusion import variants
+
+    members = set.intersection(*(set(f) - {"truth"} for f in data["test"].values()))
+    v = variants(members, list(range(10)))
+    # one training per network, averaged over the 10 trainings
+    one = np.mean([ranks(data, v[f"all5 s{k}"]) for k in range(10)], 0)
+    nets = np.mean([ranks(data, v[f"all5 s{k}"][2:]) for k in range(10)], 0)
+    return [
+        *[b for b in BASELINES if b[0] in ("Chance", "Age + sex")],
+        BASELINES[-1],
+        ("3 networks", *nets),
+        ("5 judges", *one),
+        ("+ 10\ntrainings", *ranks(data, v["all5 ens10"])),
+        ("11 judges\n(final)", *ranks(data, slots)),
+    ]
+
+
+def fig_bars(rows, name: str) -> None:
+    """Grouped bars rank-1 / rank-5 in the deck's style, values on the bars."""
+    fig, ax = plt.subplots(figsize=(9, 4.9))
+    x = np.arange(len(rows))
+    w = 0.38
+    for k, (lab, color) in enumerate((("Rank-1", DECK), ("Rank-5", DECK_LIGHT))):
+        vals = np.array([r[1 + k] for r in rows]) * 100
+        ax.bar(x + (k - 0.5) * w, vals, w * 0.94, color=color, label=lab)
+        for xi, v in zip(x, vals):
+            ax.text(
+                xi + (k - 0.5) * w,
+                v + 1.2,
+                f"{v:.1f}",
+                ha="center",
+                va="bottom",
+                fontsize=9.5,
+                color=INK,
+            )
+    ax.set_xticks(x, [r[0] for r in rows], fontsize=10.5)
+    ax.set_ylim(0, 108)
+    ax.set_yticks([0, 25, 50, 75, 100])
+    ax.grid(axis="y")
+    ax.set_axisbelow(True)
+    ax.spines["left"].set_visible(False)
+    ax.tick_params(axis="y", length=0)
+    ax.tick_params(axis="x", length=0)
+    ax.set_title(
+        "Day 1 \u2192 day 2 identification per session (%)",
+        loc="center",
+        fontweight="normal",
+        fontsize=12,
+    )
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=2, fontsize=10)
+    fig.tight_layout()
+    save(fig, name)
 
 
 FIGS = {
@@ -846,6 +940,8 @@ FIGS = {
     "08_absent": lambda c: fig_absent(*c["final"]),
     "09_absent_reel": lambda c: fig_absent_real(),
     "10_judges_en": lambda c: fig_judges_en(*c["final"]),
+    "11_baselines": lambda c: fig_bars(BASELINES, "11_baselines_bars"),
+    "12_final": lambda c: fig_bars(final_rows(*c["final"]), "12_final_model_bars"),
 }
 
 
