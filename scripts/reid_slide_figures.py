@@ -596,6 +596,62 @@ def fig_matrices(data, slots) -> None:
     save(fig, "05_juges_matrices")
 
 
+TEAL = LinearSegmentedColormap.from_list(  # the deck's green, light -> dark
+    "teal", ["#ffffff", "#d3eee8", "#86cfbe", "#339c87", "#1f6b5c", "#0f3d34"]
+)
+
+
+def fig_judges_en(data, slots) -> None:
+    """English, deck colours, sized for the method slide's figure box: two
+    judges alone, then the average of the 11 judges (largest test fold)."""
+    truth, Z, F = fold_matrices(data, slots)
+    fig = plt.figure(figsize=(8.6, 5.0), layout="constrained")
+    gs = fig.add_gridspec(2, 3, width_ratios=[1, 0.42, 2])
+    panels = [
+        (fig.add_subplot(gs[0, 0]), "LDA, EEG (rest)", Z[0], 12),
+        (fig.add_subplot(gs[1, 0]), "Network, heartbeat (rest)", Z[3], 12),
+        (fig.add_subplot(gs[:, 2]), "Average of the 11 judges", F, 30),
+    ]
+    for ax, name, M, s in panels:
+        ax.imshow(np.clip(M, -1, 4), cmap=TEAL, vmin=-1, vmax=4)
+        wrong = np.where(M.argmax(1) != truth)[0]
+        ax.scatter(M.argmax(1)[wrong], wrong, s=s, fc="none", ec=ORANGE, lw=1.4)
+        ok = len(truth) - len(wrong)
+        big = s > 20
+        ax.set_title(
+            f"{name}\n{ok}/{len(truth)} people ranked first",
+            fontsize=13 if big else 10,
+            fontweight="bold" if big else "normal",
+        )
+        ax.set_xticks([])
+        ax.set_yticks([])
+        ax.set_xlabel("day-1 gallery", fontsize=11 if big else 9)
+        ax.set_ylabel("day-2 recordings", fontsize=11 if big else 9)
+        for sp in ax.spines.values():
+            sp.set_visible(True)
+            sp.set_color(GRID)
+    mid = fig.add_subplot(gs[:, 1])
+    mid.axis("off")
+    mid.annotate(
+        "",
+        xy=(1.0, 0.5),
+        xytext=(0.0, 0.5),
+        xycoords="axes fraction",
+        arrowprops={"arrowstyle": "-|>", "color": "#339c87", "lw": 2.5},
+    )
+    mid.text(
+        0.5,
+        0.56,
+        "+ 9 other\njudges,\naveraged",
+        ha="center",
+        va="bottom",
+        fontsize=10,
+        color=INK2,
+        transform=mid.transAxes,
+    )
+    save(fig, "10_judges_fusion_en")
+
+
 def fig_complementary(data, slots) -> None:
     t = collect(data["test"], slots)
     rows = [collect(data["test"], [s])["present"]["correct"] for s in slots]
@@ -789,6 +845,7 @@ FIGS = {
     "07_progression": lambda c: fig_progress(*c["final"]),
     "08_absent": lambda c: fig_absent(*c["final"]),
     "09_absent_reel": lambda c: fig_absent_real(),
+    "10_judges_en": lambda c: fig_judges_en(*c["final"]),
 }
 
 
