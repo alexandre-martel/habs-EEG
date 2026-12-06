@@ -1517,3 +1517,31 @@ françaises sont retirées). Ajouts, aux couleurs du deck :
   98,6 ; 11 juges : 97,1 / 99,5).
 
 Rangs 5 calculés sur les scores commités (mêmes 208 sondes, galeries de 40-44).
+
+## 2026-12-06 — Papier court (4 pages) pour le rendu écrit
+
+Consigne du hackathon : un PDF façon article (résumé, introduction, méthodes,
+résultats, discussion, au moins deux figures). Rédigé en anglais, A4 sur deux
+colonnes, 4 pages : `docs/paper/paper.pdf`, construit par
+`docs/paper/build_paper.py` (reportlab + pyphen, hors `requirements.txt`, Times
+New Roman de macOS). Place laissée pour les noms (`AUTHORS`), logo public
+HABS × Paris-Saclay du site du hackathon.
+
+- Figures : `scripts/reid_paper_figures.py` → `results/figures/paper/`
+  (fig. 1 : schéma du modèle final avec le rang 1 de chaque juge seul ;
+  fig. 2 : qui se trompe sur qui ; fig. 3 : toutes les méthodes sur le même
+  test, taille de galerie, personne absente). Tous les chiffres calculés sont
+  dans `numbers.json` (agrégats seuls).
+- Correctif de comptage pour les juges seuls : une sonde sans score pour sa
+  bonne correspondance (scores manquants) compte comme une erreur, ex æquo
+  comptés à moitié. Réseau battement au repos 0,716 (et non 0,731 avec le
+  comptage naïf), cohérent avec les slides.
+- Courbe de taille de galerie du modèle final (sous-galeries tirées dans les
+  plis de test) : 99,3 % à 5 personnes, 98,7 % à 10, 97,7 % à 25, 97,2 % à 40,
+  contre 96 → 72 % pour le contrôle âge + sexe.
+- Tableau 2 : les reproductions de l'équipe (régression logistique, Demuru &
+  Fraschini, Benchetrit, Tanasković) avec leurs galeries (179-218 personnes),
+  signalées comme non comparables aux galeries de 40-44.
+- Réserve écrite dans le papier : le choix des poids égaux de la première
+  fusion à 5 juges a été fait en voyant le test ; la variante réglée fixée
+  d'avance donne 0,936.
