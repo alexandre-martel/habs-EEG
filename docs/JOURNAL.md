@@ -1545,3 +1545,15 @@ HABS × Paris-Saclay du site du hackathon.
 - Réserve écrite dans le papier : le choix des poids égaux de la première
   fusion à 5 juges a été fait en voyant le test ; la variante réglée fixée
   d'avance donne 0,936.
+
+## 2026-12-06 — Version LaTeX du papier pour Overleaf
+
+- `docs/paper/overleaf/` : `main.tex` (pdfLaTeX, extarticle 9 pt, deux
+  colonnes, Times via newtx) et `figures/` (fig. 1-3 et logo), même texte que
+  `build_paper.py`, converti automatiquement puis relu (citations en `\cite`,
+  renvois aux figures et tableaux en `\ref`).
+- Pas de LaTeX sur la machine : non compilé localement, la compilation se fait
+  sur Overleaf. LaTeX numérote les flottants dans l'ordre de placement, donc
+  les numéros peuvent différer de la version reportlab (les renvois suivent).
+- Désormais, `main.tex` est la source à modifier, `build_paper.py` n'est plus
+  synchronisé.

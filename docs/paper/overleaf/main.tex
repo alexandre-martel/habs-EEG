@@ -1,0 +1,223 @@
+% Eleven Judges, One Vote -- HABS Neuro-AI Hackathon, Team 07
+% Overleaf: compile with pdfLaTeX (Menu > Settings > Compiler).
+\documentclass[a4paper,twocolumn,9pt]{extarticle}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{textcomp}
+\usepackage{newtxtext,newtxmath}
+\usepackage[a4paper,left=17mm,right=17mm,top=16mm,bottom=17mm,columnsep=6mm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,array}
+\usepackage[font=footnotesize,labelfont=bf,labelsep=period,justification=justified,singlelinecheck=false,skip=3pt]{caption}
+\usepackage{titlesec}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+\setlength{\parindent}{9pt}
+\linespread{1.03}
+\titleformat{\section}{\normalsize\bfseries}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\normalsize\bfseries\itshape}{\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{7pt}{3pt}
+\titlespacing*{\subsection}{0pt}{4pt}{1pt}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\dblfloatsep}{6pt plus 2pt minus 2pt}
+\renewcommand{\dblfloatpagefraction}{0.8}
+\renewcommand{\dbltopfraction}{0.8}
+\renewcommand{\topfraction}{0.85}
+
+\newcommand{\authors}{Author names} % <- put your names here
+\newcommand{\affiliation}{Team 07 \textperiodcentered{} HABS Neuro-AI Hackathon \textperiodcentered{} Universit\'e Paris-Saclay, November 2026}
+
+\hypersetup{pdftitle={Eleven Judges, One Vote: Recognising a Person a Week Later from EEG, Heartbeat Shape and Breathing}}
+
+\begin{document}
+
+\twocolumn[{%
+\begin{center}
+\includegraphics[height=11mm]{habs_saclay_logo}\\[8pt]
+{\fontsize{16.5}{19.5}\selectfont\bfseries Eleven Judges, One Vote: Recognising a Person a Week Later\\ from EEG, Heartbeat Shape and Breathing\par}
+\vspace{7pt}
+{\large \color{black!70}\authors\par}
+\vspace{2pt}
+{\small\itshape \affiliation\par}
+\end{center}
+\vspace{2pt}
+\begin{list}{}{\leftmargin=8mm \rightmargin=8mm \listparindent=0pt \itemindent=0pt}
+\item[] \noindent\textbf{Abstract.} Physiological recordings are usually shared under a pseudonym, on the assumption that they do not identify anyone. We test this assumption on the HABS multimodal dataset by asking whether a recording made on one day can be matched to the same person among everyone recorded about a week earlier. On 208 people recorded on two days, we compare published fingerprinting methods, simple baselines and a final model under one protocol in which test people are never seen during training. Published fingerprinting methods identify 91 to 99\% of people within a session but only 7 to 38\% across days, in galleries of about 200 people, so most of what they capture belongs to the session rather than to the person. In galleries of 40 to 44 people, a linear discriminant model trained to ignore day-to-day changes reaches 82.7\% rank-1, above a demographic control (age and sex, 71.3\%). Our final model averages the normalised scores of 11 judges: linear discriminant models and small contrastive networks, one per signal, applied to the resting state and to the video task recorded the same day. Each judge alone identifies 15 to 78\% of people, but they fail on different people, and their plain average reaches 97.1\% rank-1 (95\% CI 94.7 to 99.0) and 99.5\% rank-5, for a chance level of 2.4\%. The same score tells when the person was not enrolled (AUC 0.97). Self-supervised pretraining on 140 h of video EEG, end-to-end fusion and tuned fusion weights brought no gain.
+\end{list}
+\vspace{6pt}
+}]
+
+% Full-width figures: LaTeX puts each at the top of a following page.
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig1}
+\caption{Final model. Each day-2 session is scored against every day-1 session by 11 judges, trained separately: LDA judges and contrastive networks, on three signals, from the resting state and from the video task recorded in the same session. Each cell gives the rank-1 of that judge alone on the 208 test people (chance 2.4\%). The LDA on breathing statistics at rest (9\%) is not a member. Scores are z-normalised per probe and averaged with equal weights.}
+\label{fig:model}
+\end{figure*}
+
+\section{Introduction}
+\noindent EEG and ECG have long been studied as biometric traits~\cite{campisi2014,biel2001}, and the idea that brain activity carries an individual signature has gained weight in neuroimaging: functional connectivity identifies people across fMRI sessions~\cite{finn2015}, and the spectra of a few seconds of MEG are enough to tell individuals apart~\cite{dasilva2021}. If short physiological recordings identify people, then a dataset released under pseudonyms is not anonymous, which matters for how such data are shared.
+
+The difficulty lies in the session. Between two visits the EEG cap sits slightly differently, electrode impedances change, ECG electrodes move, and the person's state differs. Many fingerprinting results come from a single session, where a model can rely on these session-specific factors. Within a day, identification is close to trivial on our data. Across days, it is not.
+
+We ask a narrow question: \textit{given a day-2 recording, can we find the same person among all people recorded on day 1, and how much of the answer comes from the person rather than from the session?} Our contributions are (i) a common evaluation protocol with a demographic control, used by the whole team, (ii) a reproduction of four published or standard methods on the HABS data, within and across days, (iii) a final model, a score-level ensemble of linear and contrastive judges that reaches 97.1\% rank-1, and (iv) an analysis of absent people and of approaches that did not help.
+
+\section{Data}
+\noindent \textbf{Dataset.} The HABS dataset~\cite{habs2026} contains synchronised 64-channel EEG (ANT Neuro, 1 kHz), ECG from two infraclavicular electrodes, a thoracic respiratory effort belt, skin conductance, gaze and pupil size. The public release holds 355 participants and 596 sessions from five cohorts. Depending on the cohort, people came one to three times, about seven days apart. Each session contains a resting state (30 s eyes open, then 60 s eyes closed, 91 to 99 s in total), an emotional video task (about 14 min, 36 clips of 10 s with ratings) and, for some, an artefact calibration block. That block exists on one day only for every person, so it cannot be used across days. 219 people have at least two days and 208 have a resting state on both day 1 and day 2. These 208 people are our test population. The 136 people with a single day serve as extra training data or as distractors.
+
+\textbf{Signals kept.} We use EEG, ECG and respiration. Gaze and pupil were dropped because their stream is not reliably synchronised with the others. Skin conductance, heart rate, heart rate variability and breathing statistics were kept only in the baselines, since each of them alone identifies 7 to 10\% of people. Electrodes T9 and T10 were removed (median peak-to-peak 917 \textmu{}V against 65 \textmu{}V elsewhere).
+
+\textbf{Preprocessing.} We start from the curated recordings rather than the released preprocessed version, whose per-session ICA removes a variable number of components and can add or erase session-specific information. EEG is average-referenced, band-pass filtered between 1 and 45 Hz (zero-phase Butterworth) and resampled to 128 Hz for the networks. A 2-s epoch is kept if its peak-to-peak amplitude is below the session median plus 5 MAD. For the linear models, each 10-s window gives the relative log power spectrum of each electrode (Welch, 2-s Hann windows, 0.5 Hz resolution, 1 to 45 Hz, 62 $\times$ 89 values). ECG beats are cut from 250 ms before to 450 ms after each R peak and each beat is scaled to unit variance, because the unit of the ECG channel is uncertain. Beats whose correlation with the median beat is below 0.5 are removed. Respiration is cleaned and resampled to 25 Hz.
+
+\textbf{Ethics.} We only match sessions inside the dataset and never try to link a participant to an outside identity. Only aggregate results are published. The dataset documentation notes that a person who joined several cohorts may hold several identifiers. We did not try to find such cases.
+
+\section{Evaluation protocol}
+\noindent People are split into five folds stratified by cohort. All sessions of a test person, including the day-1 session used as gallery, are excluded from training. For each fold, the gallery holds the day-1 resting sessions of its 40 to 44 test people (208 in total) and each day-2 resting session is a probe. A model returns a probe $\times$ gallery score matrix. We report rank-1 (the true person comes first), rank-5 and the mean reciprocal rank (MRR), pooled over folds, with 95\% confidence intervals from 2,000 bootstrap draws over people. Chance is $1/|\mathrm{gallery}|$, 2.4\% at rank-1 and 12.0\% at rank-5.
+
+Every choice (PCA dimension, early stopping, fusion variant, open-set threshold) is made on an inner validation split, 20\% of the training people with two days (about 33 per fold, 164 pooled). Three controls run with every model: shuffled identities (1.9\% for the LDA, chance 2.4\%), a demographic control that matches people on age in years and sex, and the prediction of the cohort from the embeddings, which never exceeded the majority class.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig3}
+\caption{(a) Rank-1 (dark) and rank-5 (light) of the baselines (grey) and of the successive steps of the final model (green), same 208 test people and galleries of 40 to 44. (b) Rank-1 against the number of people in the gallery, from random sub-galleries of the test folds. The demographic control fades as the gallery grows, the 11 judges barely move. (c) Best fused score of each test probe when its day-1 session is in the gallery (enrolled) or removed (not enrolled). $\tau$ is fixed on validation.}
+\label{fig:results}
+
+\vspace{8pt}
+\captionof{table}{Published methods reproduced on HABS (\%). Galleries hold all people with two sessions, so chance is about 0.5\% and the numbers are not directly comparable to Table~\ref{tab:main}. *Share of 15-s windows recognised within the same session. Same-day galleries hold 169 (EEG) and 274 (ECG) people.}
+\label{tab:lit}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.23\textwidth}ccc@{}}
+\toprule
+\textbf{Method (signal)} & \textbf{Published result} & \textbf{Same day, rank-1} & \textbf{Day 1 to 2, rank-1 / rank-5} & \textbf{People (chance)} \\
+\midrule
+Logistic regression, 323 features (all) & standard classifier & 98.4* & 31.2 / 55.5 & 218 (0.46) \\
+Demuru \& Fraschini~\cite{demuru2020} (EEG, 1/f offset and exponent) & EER 5.7\%, 109 people, 1 session & 91.0 & 12.7 / 28 & 179 (0.56) \\
+Benchetrit et al.~\cite{benchetrit1989} (breathing timing and shape) & individual over 4--5 years, 16 people & n/a & 6.9 / 18.8 & 218 (0.46) \\
+Tanaskovi\'c et al.~\cite{tanaskovic2025} (ECG, 16 features) & 97\% accuracy, 202 people, 1 session & 98.9 & 18.9 / 39 & 203 (0.49) \\
+\midrule
+Same, with full beat shape (ours) &  & 99.5 & 38.4 / 56 & 203 (0.49) \\
+\bottomrule
+\end{tabularx}
+\end{figure*}
+
+\section{Methods}
+\subsection{Published methods reproduced on HABS}
+\noindent Before building our own models, team members reproduced four methods on HABS, each on all people with two sessions (galleries of 179 to 218 people) and, when possible, within a session.
+
+\textbf{Standard classifier.} A multinomial logistic regression (L2, C = 1, 218 classes) on 323 features per 15-s window: log band power in five bands for 62 electrodes, heart rate, RMSSD, breathing rate and amplitude, skin conductance and pupil size. It is trained on day 1, and the probabilities of five windows are averaged per day-2 session.
+
+\textbf{Aperiodic EEG~\cite{demuru2020}.} Demuru and Fraschini describe each electrode by the offset and exponent of the 1/f background of its spectrum (FOOOF~\cite{donoghue2020}), computed on five 12-s windows, and compare people with 1/(1 + Euclidean distance). They report an equal error rate of 5.7\% on 109 people with one session.
+
+\textbf{Breathing pattern~\cite{benchetrit1989}.} Benchetrit et al. showed on 16 adults that inspiratory and expiratory times and the shape of the airflow cycle are individual and stable over four to five years. With a chest belt instead of a flow sensor, we detect breaths in about 50 s of eyes-closed rest (4,963 breaths, 97\% valid), describe each session by median times, pause, variability and harmonics 2 to 6 of the mean cycle, and match by nearest neighbour after robust scaling fitted on day 1.
+
+\textbf{ECG features~\cite{tanaskovic2025}.} Tanaskovi\'c et al. average 10 beats into templates, locate the Q, S and T points, correct intervals with Bazett's formula and train a default random forest on 16 ECG features. They report 97\% accuracy on 202 people with one session. We add the full beat shape (75 points) as a variant.
+
+\subsection{Baselines}
+\noindent \textbf{Spectral correlation.} Pearson correlation between the log spectra of two sessions (eyes open and closed), z-scored on training sessions. \textbf{Riemannian covariances.} Spatial covariance of the EEG per frequency band (OAS shrinkage), compared with the affine-invariant distance or in the tangent space after standardisation on training data~\cite{barachant2012}. \textbf{Demographic control.} Age in years and sex, ties broken at random.
+
+\textbf{LDA.} The features of each 10-s window are standardised, reduced by PCA (16 to 256 dimensions, chosen on inner validation) and projected by a shrinkage LDA with one class per training person, as in Fisherfaces~\cite{belhumeur1997}. The LDA learns directions where people differ while the two days of one person stay close. A session is the mean of its window projections, and sessions are compared by cosine. We also tried a PLDA scoring~\cite{ioffe2006} and a siamese MLP on the same features.
+
+\subsection{Final model: 11 judges}
+\noindent The final model (Fig.~\ref{fig:model}) is an ensemble of 11 judges. A judge scores every pair made of a day-2 session and a day-1 person. There are two kinds of judges.
+
+\textbf{LDA judges} follow the recipe above on a single signal: EEG spectra, mean beat shape or breathing statistics.
+
+\textbf{Contrastive networks} (10\textsuperscript{4} to 10\textsuperscript{5} parameters) are trained from scratch, one per signal. The EEG encoder turns each electrode's spectrum over a 4-s crop into a token, adds a learned electrode embedding and applies a two-layer transformer across electrodes, with 10\% of electrodes masked during training. The heartbeat encoder is a 1-D CNN applied to each beat and averaged over 16 consecutive beats. The breathing encoder is a 1-D CNN on 20-s windows. All three are trained with a supervised contrastive loss~\cite{khosla2020} in which the positives of a sample are the same person \textit{on the other day}. Same-day pairs are left out, and single-day people act as extra negatives. For EEG, the loss is computed on the mean of 8 crops, so the network learns at the level of the session, as it is evaluated. Batches hold 64 people with both days. Training uses AdamW with warm-up and cosine decay, augmentations (per-electrode gain of about 10\%, R-peak jitter, noise), early stopping on inner validation, then a retraining on all training people up to the chosen step.
+
+\textbf{Same-session video.} The video task of the same sessions gives about 14 min of signal instead of 1.5 min. We train the same judges on it, with the same code and settings. Probes and gallery are the same people and sessions as at rest, so the test is unchanged. The breathing LDA at rest (9\% alone) is not a member. Its video counterpart is weak too (15\%) but was kept: when several variants tied on validation, we kept the one with every member rather than pick among ties.
+
+\textbf{Fusion.} Each network is trained 10 times at rest and 6 times on video, and its scores are averaged over trainings, as in deep ensembles~\cite{lakshminarayanan2017}. For each probe, the scores of each judge are z-normalised over the gallery, and the final score is the plain average of the 11 judges, the sum rule of classifier combination~\cite{kittler1998,ross2003}. No weight is learned.
+
+\textbf{Absent people.} If the best fused score of a probe is below a threshold $\tau$, the person is declared not enrolled. We simulate absence by removing the probe's true day-1 session from the gallery and recomputing every normalisation without it, and fix $\tau$ on validation so that at most 1\% of absent probes are accepted. The 61 people seen only on day 2 provide a check with real absent people.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig2}
+\caption{The judges fail on different people. (a) Each column is a test person, orange marks a wrong first choice. Errors of the EEG, heartbeat and breathing judges overlap little, so the average of the 11 judges (bottom row) is wrong for only 6 of 208 people. (b) Rank-1 of each judge alone and of the average, test set, chance 2.4\% (dotted).}
+\label{fig:errors}
+\end{figure*}
+
+\section{Results}
+\subsection{Published methods hold within a day, not across days}
+\noindent Table~\ref{tab:lit} shows the same pattern for all four methods. Within a session they reproduce the published level, from 91\% rank-1 for the aperiodic EEG to 99.5\% for the beat shape, and the logistic regression recognises 98.4\% of windows. Across days they fall to 6.9 to 38.4\% in galleries of about 200 people. Breathing is individual (AUC 0.72 between same-person and different-person distances) but far too weak alone. For the ECG, the full beat shape doubles the cross-day score of the 16 published features, so identity sits partly outside the classical fiducial points, in particular around the P wave. Measured on our fold galleries of 40 to 44 people, the 16 ECG features give 31\% rank-1, against 60\% for an LDA on the beat shape and the same features.
+
+\begin{table}[t]
+\caption{Day 1 to day 2 identification (\%) on the common protocol: 208 test people never seen in training, galleries of 40 to 44, chance 2.4\%. Rank-1 of the steps with one training is the mean over 10 trainings. All signals: EEG, ECG, skin conductance and breathing. Networks and judges use EEG, heartbeat shape and breathing.}
+\label{tab:main}
+\footnotesize
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lll@{}}
+\toprule
+\textbf{Method} & \textbf{Rank-1 [95\% CI]} & \textbf{Rank-5} \\
+\midrule
+Chance & 2.4 & 12.0 \\
+Age + sex (control) & 71.3 [67.4, 75.3] & 99.6 \\
+Riemannian covariances, EEG & 51.9 [45.2, 58.7] & 80.3 \\
+Spectral correlation, EEG & 65.9 [59.6, 72.1] & 86.1 \\
+LDA, EEG & 78.4 [73.1, 84.1] & 90.9 \\
+LDA, all signals & 82.7 [77.4, 88.0] & 95.2 \\
+\midrule
+3 networks (rest), 1 training & 89.9 & 97.0 \\
+5 judges (rest), 1 training & 95.2 & 98.6 \\
+5 judges (rest), 10 trainings & 96.6 [94.2, 99.0] & 98.6 \\
+\textbf{11 judges (rest + video)} & \textbf{97.1 [94.7, 99.0]} & \textbf{99.5} \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\subsection{Baselines}
+\noindent The demographic control is the real bar: age and sex alone find the right person 71.3\% of the time among 44 and almost always in the top 5 (Table~\ref{tab:main}). It fades with gallery size, from 96\% among 5 people to 72\% among 40 (Fig.~\ref{fig:results}b). The Riemannian covariances reach 51.9\% in the tangent space but 20\% with the raw affine-invariant distance: the standardisation learned on training sessions absorbs day-specific electrode gains. The spectral correlation reaches 65.9\%. Only the LDA beats the control, with 78.4\% on EEG and 82.7\% with all signals. PLDA (74\%) and the siamese MLP (60\%) did not improve on it. On the LDA, eyes closed beats eyes open (80\% against 74\%), accuracy grows with duration (71\% with 10 s per condition, 83\% with 60 s), the beat shape alone reaches 69\%, and heart rate, skin conductance or breathing statistics alone stay near 10\%.
+
+\subsection{Final model}
+\noindent Alone, the networks perform about as well as the LDA judges on EEG and heartbeat (Fig.~\ref{fig:model}), but the breathing network finds 43\% of people at rest where breathing statistics find 9\%: the shape of the breathing wave identifies, its rate does not. The three networks together reach 89.9\%, and the five rest judges 95.2\% (Fig.~\ref{fig:results}a). Averaging 10 trainings per network adds 1.4 points (96.6\%, paired gain +1.25 [0.5, 2.1]), and the video judges bring the final model to 97.1\% rank-1 [94.7, 99.0], 99.5\% rank-5 and an MRR of 0.98, that is 6 errors among 208 people.
+
+Figure~\ref{fig:errors} explains why a plain average works. The judges fail on different people: the EEG judges and the heartbeat judges miss largely disjoint sets, and the breathing judges add independent evidence. The few remaining errors are people for whom one or two signals change between days, for instance a true match ranked 38th of 41 by both ECG judges and first by EEG and breathing. Unlike the demographic control, the ensemble barely depends on gallery size, from 99.3\% among 5 people to 97.2\% among 40 (Fig.~\ref{fig:results}b).
+
+\textbf{Absent people.} The best fused score separates enrolled from absent probes with an AUC of 0.972 [0.957, 0.985] (Fig.~\ref{fig:results}c), whereas single judges reach 0.46 to 0.83. At the validation threshold, 86.5\% of enrolled people are identified, 13\% are rejected as unknown and 1.9\% of absent people are wrongly matched. Real absent people score like simulated ones (best score 1.77 $\pm$ 0.47 against 1.75 $\pm$ 0.41 with the rest LDA judges), so the simulation is representative.
+
+\textbf{What did not help.} Pretraining the EEG encoder on the video EEG of training people (about 410 sessions, 140 h, no labels) with masked spectrum reconstruction~\cite{he2022} raised the starting point of fine-tuning (validation rank-1 0.58 to 0.68), but the gain vanished after fine-tuning and the fusion stayed at 0.949 against 0.950 without pretraining. A temporal predictive objective in the style of JEPA~\cite{assran2023}, a same-session contrast and a cross-day contrast on video all ended below the control. A joint model with the three encoders and a fusion head trained end to end reached 0.81 alone, against 0.89 for the separate networks. Weights tuned on validation never beat equal weights, and rank normalisation lost 5 to 10 points against z-scores.
+
+\section{Discussion}
+\noindent \textbf{The session is the main confound.} Every method we could test within a day identifies people almost perfectly there, the LDA included (100\%), and the published fingerprints lose most of their accuracy across days. A single-session result therefore says little about identity. What worked across days was to learn the invariance explicitly: the LDA estimates the within-person scatter from two days, and the contrastive loss only accepts the other day as a positive. Self-supervised objectives on video learn what makes a recording look like itself, which here is largely the session.
+
+\textbf{Diversity beats a larger model.} No single judge exceeds 78\%. The gain comes from judges that differ in signal, model family and recording, and whose errors are weakly correlated. With about 170 training people per fold, a plain average was more reliable than any learned combination, in line with classical results on classifier fusion~\cite{kittler1998} and multimodal biometrics~\cite{ross2003}.
+
+\textbf{Privacy.} A resting state and a video task recorded a week apart identify 97\% of people among about 44. Pseudonymisation alone does not protect such data, as already argued for brain imaging~\cite{finn2015,dasilva2021}.
+
+\textbf{Limitations.} Galleries of 40 to 44 people are small: at this size, age and sex alone reach 71\%, and one person is worth half a point on the test set, so the last gains (96.6 to 97.1\%) are within the resolution of the protocol. The video judges also use about nine times more signal than the rest judges. Sessions are only about a week apart, all recordings come from one laboratory with the same hardware, and some people may appear under two identifiers. Finally, the choice of equal weights for the first five-judge fusion was made after seeing test results. The variant with tuned weights, fixed in advance, gives 93.6\%, and every later step was chosen on validation only.
+
+\textbf{Next steps.} Larger galleries, longer intervals and another dataset are the obvious tests. Weighting judges by signal quality could fix the remaining errors, which come from signals that change between days.
+
+\textbf{Reproducibility.} Code, folds and score dumps are in the team repository. The final fusion, the open-set analysis and every figure of this paper are reproduced offline from the committed scores with three scripts of the repository (reid\_offline\_fusion, reid\_open\_set and reid\_paper\_figures).
+
+{\footnotesize
+\begin{thebibliography}{99}
+\setlength{\itemsep}{0pt}
+\setlength{\parsep}{0pt}
+\bibitem{habs2026} HABS NeuroAI team. A large EEG dataset with ECG, skin conductance, respiration, gaze and pupillometry for emotion decoding. Dataset paper, 2026. Hugging Face: HABSteam/multimodal-eeg-emotion.
+\bibitem{campisi2014} P. Campisi, D. La Rocca. Brain waves for automatic biometric-based user recognition. \textit{IEEE Trans. Information Forensics and Security} 9(5):782--800, 2014.
+\bibitem{biel2001} L. Biel, O. Pettersson, L. Philipson, P. Wide. ECG analysis: a new approach in human identification. \textit{IEEE Trans. Instrumentation and Measurement} 50(3):808--812, 2001.
+\bibitem{finn2015} E. S. Finn, X. Shen, D. Scheinost, et al. Functional connectome fingerprinting: identifying individuals using patterns of brain connectivity. \textit{Nature Neuroscience} 18(11):1664--1671, 2015.
+\bibitem{dasilva2021} J. da Silva Castanheira, H. D. Orozco Perez, B. Misic, S. Baillet. Brief segments of neurophysiological activity enable individual differentiation. \textit{Nature Communications} 12:5713, 2021.
+\bibitem{demuru2020} M. Demuru, M. Fraschini. EEG fingerprinting: subject-specific signature based on the aperiodic component of power spectrum. \textit{Computers in Biology and Medicine} 120:103748, 2020.
+\bibitem{benchetrit1989} G. Benchetrit, S. A. Shea, T. P. Dinh, et al. Individuality of breathing patterns in adults assessed over time. \textit{Respiration Physiology} 75(2):199--209, 1989.
+\bibitem{tanaskovic2025} I. Tanaskovi\'c, et al. Interpretable machine learning for cardiogram-based biometrics. arXiv:2510.19775, 2025.
+\bibitem{donoghue2020} T. Donoghue, M. Haller, E. J. Peterson, et al. Parameterizing neural power spectra into periodic and aperiodic components. \textit{Nature Neuroscience} 23:1655--1665, 2020.
+\bibitem{barachant2012} A. Barachant, S. Bonnet, M. Congedo, C. Jutten. Multiclass brain-computer interface classification by Riemannian geometry. \textit{IEEE Trans. Biomedical Engineering} 59(4):920--928, 2012.
+\bibitem{belhumeur1997} P. N. Belhumeur, J. P. Hespanha, D. J. Kriegman. Eigenfaces vs. Fisherfaces: recognition using class specific linear projection. \textit{IEEE Trans. PAMI} 19(7):711--720, 1997.
+\bibitem{ioffe2006} S. Ioffe. Probabilistic linear discriminant analysis. \textit{ECCV}, 531--542, 2006.
+\bibitem{khosla2020} P. Khosla, P. Teterwak, C. Wang, et al. Supervised contrastive learning. \textit{NeurIPS}, 2020.
+\bibitem{kittler1998} J. Kittler, M. Hatef, R. P. W. Duin, J. Matas. On combining classifiers. \textit{IEEE Trans. PAMI} 20(3):226--239, 1998.
+\bibitem{lakshminarayanan2017} B. Lakshminarayanan, A. Pritzel, C. Blundell. Simple and scalable predictive uncertainty estimation using deep ensembles. \textit{NeurIPS}, 2017.
+\bibitem{he2022} K. He, X. Chen, S. Xie, et al. Masked autoencoders are scalable vision learners. \textit{CVPR}, 2022.
+\bibitem{assran2023} M. Assran, Q. Duval, I. Misra, et al. Self-supervised learning from images with a joint-embedding predictive architecture. \textit{CVPR}, 2023.
+\bibitem{ross2003} A. Ross, A. Jain. Information fusion in biometrics. \textit{Pattern Recognition Letters} 24(13):2115--2125, 2003.
+\end{thebibliography}
+}
+
+\end{document}
