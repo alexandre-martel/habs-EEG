@@ -1557,3 +1557,12 @@ HABS × Paris-Saclay du site du hackathon.
   les numéros peuvent différer de la version reportlab (les renvois suivent).
 - Désormais, `main.tex` est la source à modifier, `build_paper.py` n'est plus
   synchronisé.
+
+## 2026-12-13 — Schéma des trois réseaux (slides)
+
+- `scripts/reid_network_diagram.py` → `results/figures/slides/13_networks_en.png` :
+  une ligne par réseau (EEG, battement, respiration), de l'entrée à l'empreinte
+  de 64 valeurs, avec les couches et tailles de `reid.final.encoders` et
+  `reid.final.crops` (réglages par défaut, ceux de tous les membres finaux).
+- Paramètres comptés sur les modules : EEG 81k, battement 87k, respiration 73k.
+- Les petites courbes dans les boîtes d'entrée sont dessinées, pas des données.
